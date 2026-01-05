@@ -301,9 +301,66 @@ void oled_fill(uint8_t pattern)
     }
 }
 
+
+
+
+
+void oled_draw_border(void)
+{
+    uint8_t line[128];
+
+    // Top and bottom horizontal lines (full row of 0xFF)
+    for (uint8_t i = 0; i < 128; i++) line[i] = 0xFF;
+
+    // Top line (page 0)
+    oled_set_pos(0, 0);
+    oled_write_data(line, 128);
+
+    // Bottom line (page 3, last row of pixels)
+    oled_set_pos(0, 3);
+    oled_write_data(line, 128);
+
+    // Left and right vertical lines
+    // Left: column 0, all pages → byte with only bit 0 set (0x01) repeated
+    // Right: column 127, all pages → byte with only bit 7 set (0x80) repeated
+    for (uint8_t p = 0; p < 4; p++)
+    {
+        // Left column
+        oled_set_pos(0, p);
+        uint8_t left_byte = 0x01;  // Pixel at bottom of byte (adjust if upside down)
+        oled_write_data(&left_byte, 1);
+
+        // Right column
+        oled_set_pos(127, p);
+        uint8_t right_byte = 0x80; // Pixel at top of byte
+        oled_write_data(&right_byte, 1);
+    }
+}
+
+
+
+
+
 /*==================================================================================================
 * Main
 ==================================================================================================*/
+// WiFi signal icon (strong signal)
+static const uint8_t icon_wifi[8] = {
+    0x0E, 0x03, 0x3F, 0x0F, 0x3F, 0x1F, 0x03, 0x00
+};
+
+// Email envelope icon
+static const uint8_t icon_email[8] = {
+    0x7E, 0xFF, 0xFF, 0xE7, 0xC3, 0xC3, 0xFF, 0x7E
+};
+
+void oled_draw_icon(const uint8_t* icon, uint8_t col, uint8_t page)
+{
+    oled_set_pos(col, page);
+    oled_write_data(icon, 8);
+}
+
+
 
 int main(void)
 {
@@ -361,20 +418,113 @@ int main(void)
     for (volatile uint32_t i = 0; i < 200000; i++);
 
     /* Main loop - display "Hello" and "World" */
-    for (;;)
-    {
-        oled_clear();
 
-        oled_print_string("HELLO179$", 40, 0);  // Page 0 (top half)
-        oled_print_string("WORLD9979", 40, 2);  // Page 2 (bottom half)
+  //  uint32_t counter = 0;
 
-        if (exit_code != 0)
-        {
-            break;
-        }
-    }
+    static uint32_t counter = 0;
+        static uint8_t hours = 12;      // Initial time - change as needed
+        static uint8_t minutes = 30;
+        static uint8_t seconds = 0;
+        static uint32_t second_timer = 0;  // For 1-second clock update
 
-    return exit_code;
+
+        /* === Scrolling positions (reset when text fully exits left side) === */
+            static int16_t khan_pos = 128;        // Start off-screen right
+            static int16_t vin_pos  = 128;
+
+            /* === Scroll speed control === */
+            static uint8_t scroll_delay = 0;
+            const uint8_t SCROLL_STEP = 4;        // Move 4 pixels per frame (adjust for speed)
+            const uint8_t SCROLL_DELAY_MAX = 6;   // Higher = slower scroll (fine-tune)
+
+
+            for (;;)
+            {
+                static uint32_t counter = 0;
+                static uint8_t hours = 12;
+                static uint8_t minutes = 30;
+                static uint8_t seconds = 0;
+                static uint32_t second_timer = 0;
+
+                /* === Scrolling positions - start from left (negative) === */
+                static int16_t khan_pos = - (9 * 8);   // "KHANHTTP " = 9 chars → start fully off left
+                static int16_t vin_pos  = - (10 * 8);  // "VINMOTION " = 10 chars
+
+                /* === Faster scroll settings === */
+                static uint8_t scroll_delay = 0;
+                const uint8_t SCROLL_STEP = 6;        // Move 6 pixels per update → faster
+                const uint8_t SCROLL_DELAY_MAX = 2;   // Update every 2 frames → very smooth & fast
+
+                oled_clear();
+                // oled_draw_border();  // Uncomment if you want border
+
+                /* === Top line: KHANHTTP scrolling left → right === */
+                oled_print_string("KHANHTTP ", khan_pos, 0);
+
+                // Reset when text is fully off the right side
+                if (khan_pos >= 128)
+                {
+                    khan_pos = - (9 * 8);  // Reappear from left
+                }
+
+                /* === Middle line: VINMOTION scrolling left → right === */
+                oled_print_string("VINMOTION ", vin_pos, 2);
+
+                if (vin_pos >= 128)
+                {
+                    vin_pos = - (10 * 8);  // Reappear from left
+                }
+
+                /* === Bottom line: Fixed Clock centered === */
+                char time_str[9];
+                time_str[0] = '0' + (hours   / 10);
+                time_str[1] = '0' + (hours   % 10);
+                time_str[2] = ':';
+                time_str[3] = '0' + (minutes / 10);
+                time_str[4] = '0' + (minutes % 10);
+                time_str[5] = ':';
+                time_str[6] = '0' + (seconds / 10);
+                time_str[7] = '0' + (seconds % 10);
+                time_str[8] = '\0';
+
+                uint8_t clock_col = (128 - 8*8) / 2;  // 64px → center at column 32
+                oled_print_string(time_str, clock_col, 3);
+
+                /* === Scroll update - faster and smoother === */
+                scroll_delay++;
+                if (scroll_delay >= SCROLL_DELAY_MAX)
+                {
+                    scroll_delay = 0;
+                    khan_pos += SCROLL_STEP;   // Move RIGHT
+                    vin_pos  += SCROLL_STEP;   // Move RIGHT
+                }
+
+                counter++;  // Keep counter if needed
+
+                /* === Clock update every ~1 second === */
+                second_timer++;
+                if (second_timer >= 2)
+                {
+                    second_timer = 0;
+                    seconds++;
+                    if (seconds >= 60)
+                    {
+                        seconds = 0;
+                        minutes++;
+                        if (minutes >= 60)
+                        {
+                            minutes = 0;
+                            hours = (hours + 1) % 24;
+                        }
+                    }
+                }
+
+                /* === Frame delay - keep ~0.5s base loop === */
+                for (volatile uint32_t d = 0; d < 800000; d++);
+
+                if (exit_code != 0) break;
+            }
+
 }
 /** @} */
 
