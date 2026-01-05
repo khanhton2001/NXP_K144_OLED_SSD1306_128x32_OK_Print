@@ -340,17 +340,66 @@ void oled_draw_border(void)
 
 
 
+static const uint8_t icon_batteryw[8] = {
+    0x7E, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x7E
+};
+
+
+static const uint8_t icon_heartw[8] = {
+    0x00, 0x66, 0xFF, 0xFF, 0xFF, 0x7E, 0x3C, 0x18
+};
+
+
+static const uint8_t icon_bluetoothw[8] = {
+    0x44, 0xEE, 0x7C, 0x38, 0x38, 0x7C, 0xEE, 0x44
+};
+
+
+
+static const uint8_t icon_signalw[8] = {
+    0x04, 0x0C, 0x1C, 0x3C, 0x3C, 0x3C, 0x3C, 0x3C
+};
+
+static const uint8_t icon_skullw[8] = {
+    0x3C, 0x7E, 0xFF, 0xDB, 0xFF, 0x7E, 0x7E, 0x3C
+};
+
+
+
+
+static const uint8_t icon_flamew[8] = {
+    0x10, 0x38, 0x7C, 0xFE, 0x7C, 0x38, 0x10, 0x00
+};
+
+
+
+static const uint8_t icon_arrow_rightw[8] = {
+    0x10, 0x30, 0x70, 0xFF, 0x70, 0x30, 0x10, 0x00
+};
+
+
+
+
+static const uint8_t icon_smileyw[8] = {
+    0x3C, 0x42, 0xA5, 0x81, 0xA5, 0x99, 0x42, 0x3C
+};
+
+
+
+
+
+
 
 /*==================================================================================================
 * Main
 ==================================================================================================*/
 // WiFi signal icon (strong signal)
-static const uint8_t icon_wifi[8] = {
+static const uint8_t icon_wifiw[8] = {
     0x0E, 0x03, 0x3F, 0x0F, 0x3F, 0x1F, 0x03, 0x00
 };
 
 // Email envelope icon
-static const uint8_t icon_email[8] = {
+static const uint8_t icon_emailw[8] = {
     0x7E, 0xFF, 0xFF, 0xE7, 0xC3, 0xC3, 0xFF, 0x7E
 };
 
@@ -359,6 +408,65 @@ void oled_draw_icon(const uint8_t* icon, uint8_t col, uint8_t page)
     oled_set_pos(col, page);
     oled_write_data(icon, 8);
 }
+
+
+
+// Heart outline (perfect for black bg)
+static const uint8_t icon_heart[8] = {
+    0x00, 0x66, 0xFF, 0xFF, 0x7E, 0x3C, 0x18, 0x00
+};
+
+static const uint8_t icon_wifi[8] = {
+    0x1F, 0x3F, 0x7F, 0xFF, 0xE7, 0xFF, 0x7F, 0x1C
+};
+
+// 🔥 Flame - bold and bright
+static const uint8_t icon_flame[8] = {
+    0x18, 0x3C, 0x7E, 0xDB, 0xFF, 0x7E, 0x3C, 0x18
+};
+
+// ➡️ Arrow Right - thick and solid
+static const uint8_t icon_arrow_right[8] = {
+    0x18, 0x3C, 0x7E, 0xFF, 0xFF, 0x7E, 0x3C, 0x18
+};
+
+// 🔋 Battery - full bold outline + charge bars
+static const uint8_t icon_battery[8] = {
+    0x7E, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x7E
+};
+
+// 🔵 Bluetooth - bold and clear
+static const uint8_t icon_bluetooth[8] = {
+    0x44, 0xEE, 0x7C, 0x38, 0x7C, 0xEE, 0x44, 0x00
+};
+
+// 📶 Signal bars - full height, increasing
+static const uint8_t icon_signal[8] = {
+    0x1F, 0x1F, 0x3E, 0x3E, 0x7C, 0x7C, 0xF8, 0xF8
+};
+
+// 😊 Smiley - filled face
+static const uint8_t icon_smiley[8] = {
+    0x3C, 0x7E, 0xDB, 0xFF, 0xFF, 0xDB, 0x7E, 0x3C
+};
+
+
+
+
+static const uint8_t* icons[] = {
+    icon_heart,
+    icon_wifi,
+    icon_battery,
+    icon_bluetooth,
+    icon_signal,
+    icon_smiley,
+    icon_flame,         // ← New
+    icon_arrow_right    // ← New
+};
+#define NUM_ICONS 8  // ← Now 8 icons
+
+static uint8_t current_icon = 0;
+
 
 
 
@@ -429,103 +537,111 @@ int main(void)
 
 
         /* === Scrolling positions (reset when text fully exits left side) === */
-            static int16_t khan_pos = 128;        // Start off-screen right
-            static int16_t vin_pos  = 128;
+        //    static int16_t khan_pos = 128;        // Start off-screen right
+        //    static int16_t vin_pos  = 128;
+
+
+        /* === Scrolling positions === */
+            static int16_t khan_pos = - (9 * 8);   // Start off left
+            static int16_t vin_pos  = - (10 * 8);
+
 
             /* === Scroll speed control === */
-            static uint8_t scroll_delay = 0;
-            const uint8_t SCROLL_STEP = 4;        // Move 4 pixels per frame (adjust for speed)
-            const uint8_t SCROLL_DELAY_MAX = 6;   // Higher = slower scroll (fine-tune)
+            /* === Scrolling position (shared for both lines - can be separate if needed) === */
+                           static int16_t scroll_pos = 0;
+
+                           /* === Scroll speed === */
+                           static uint8_t scroll_delay = 0;
+                           const uint8_t SCROLL_STEP = 6;        // Fast movement
+                           const uint8_t SCROLL_DELAY_MAX = 2;   // Very smooth
+
+
+                           /* === Top line: Heart icon + KHANHTTP scrolling together === */
+                           int16_t icon_offset = -8;  // Place icon 8px BEFORE the text (leading icon)
 
 
             for (;;)
             {
-                static uint32_t counter = 0;
-                static uint8_t hours = 12;
-                static uint8_t minutes = 30;
-                static uint8_t seconds = 0;
-                static uint32_t second_timer = 0;
 
-                /* === Scrolling positions - start from left (negative) === */
-                static int16_t khan_pos = - (9 * 8);   // "KHANHTTP " = 9 chars → start fully off left
-                static int16_t vin_pos  = - (10 * 8);  // "VINMOTION " = 10 chars
-
-                /* === Faster scroll settings === */
-                static uint8_t scroll_delay = 0;
-                const uint8_t SCROLL_STEP = 6;        // Move 6 pixels per update → faster
-                const uint8_t SCROLL_DELAY_MAX = 2;   // Update every 2 frames → very smooth & fast
+         //   	oled_draw_icon(icon_heart, 4, 0);
 
                 oled_clear();
-                // oled_draw_border();  // Uncomment if you want border
+                // oled_draw_border();  // Uncomment if desired
+                /* === Top line: Current icon + KHANHTTP scrolling together === */
+                    int16_t icon_offset = -8;  // Icon 8px before text (leading)
+                    oled_draw_icon(icons[current_icon], khan_pos + icon_offset, 0);
+                    oled_print_string("KHANHTTP ", khan_pos, 0);
 
-                /* === Top line: KHANHTTP scrolling left → right === */
-                oled_print_string("KHANHTTP ", khan_pos, 0);
-
-                // Reset when text is fully off the right side
-                if (khan_pos >= 128)
-                {
-                    khan_pos = - (9 * 8);  // Reappear from left
-                }
-
-                /* === Middle line: VINMOTION scrolling left → right === */
-                oled_print_string("VINMOTION ", vin_pos, 2);
-
-                if (vin_pos >= 128)
-                {
-                    vin_pos = - (10 * 8);  // Reappear from left
-                }
-
-                /* === Bottom line: Fixed Clock centered === */
-                char time_str[9];
-                time_str[0] = '0' + (hours   / 10);
-                time_str[1] = '0' + (hours   % 10);
-                time_str[2] = ':';
-                time_str[3] = '0' + (minutes / 10);
-                time_str[4] = '0' + (minutes % 10);
-                time_str[5] = ':';
-                time_str[6] = '0' + (seconds / 10);
-                time_str[7] = '0' + (seconds % 10);
-                time_str[8] = '\0';
-
-                uint8_t clock_col = (128 - 8*8) / 2;  // 64px → center at column 32
-                oled_print_string(time_str, clock_col, 3);
-
-                /* === Scroll update - faster and smoother === */
-                scroll_delay++;
-                if (scroll_delay >= SCROLL_DELAY_MAX)
-                {
-                    scroll_delay = 0;
-                    khan_pos += SCROLL_STEP;   // Move RIGHT
-                    vin_pos  += SCROLL_STEP;   // Move RIGHT
-                }
-
-                counter++;  // Keep counter if needed
-
-                /* === Clock update every ~1 second === */
-                second_timer++;
-                if (second_timer >= 2)
-                {
-                    second_timer = 0;
-                    seconds++;
-                    if (seconds >= 60)
+                    /* === When text fully exits right → change icon and reset position === */
+                    if (khan_pos >= 128)
                     {
-                        seconds = 0;
-                        minutes++;
-                        if (minutes >= 60)
+                        khan_pos = - (9 * 8);  // Reappear from left
+
+                        // Cycle to next icon
+                        current_icon++;
+                        if (current_icon >= NUM_ICONS)
                         {
-                            minutes = 0;
-                            hours = (hours + 1) % 24;
+                            current_icon = 0;  // Back to heart
                         }
                     }
+
+                    /* === Middle line: VINMOTION scrolling (no icon) === */
+                    oled_print_string("VINMOTION ", vin_pos, 2);
+                    if (vin_pos >= 128)
+                    {
+                        vin_pos = - (10 * 8);
+                    }
+
+                    /* === Bottom line: Clock === */
+                    char time_str[9];
+                    time_str[0] = '0' + (hours   / 10);
+                    time_str[1] = '0' + (hours   % 10);
+                    time_str[2] = ':';
+                    time_str[3] = '0' + (minutes / 10);
+                    time_str[4] = '0' + (minutes % 10);
+                    time_str[5] = ':';
+                    time_str[6] = '0' + (seconds / 10);
+                    time_str[7] = '0' + (seconds % 10);
+                    time_str[8] = '\0';
+
+                    uint8_t clock_col = (128 - 8*8) / 2;
+                    oled_print_string(time_str, clock_col, 3);
+
+                    /* === Scroll update === */
+                    scroll_delay++;
+                    if (scroll_delay >= SCROLL_DELAY_MAX)
+                    {
+                        scroll_delay = 0;
+                        khan_pos += SCROLL_STEP;
+                        vin_pos  += SCROLL_STEP;
+                    }
+
+                    /* === Clock update === */
+                    second_timer++;
+                    if (second_timer >= 2)
+                    {
+                        second_timer = 0;
+                        seconds++;
+                        if (seconds >= 60)
+                        {
+                            seconds = 0;
+                            minutes++;
+                            if (minutes >= 60)
+                            {
+                                minutes = 0;
+                                hours = (hours + 1) % 24;
+                            }
+                        }
+                    }
+
+                    /* === Delay === */
+                    for (volatile uint32_t d = 0; d < 800000; d++);
+
+                    if (exit_code != 0) break;
                 }
 
-                /* === Frame delay - keep ~0.5s base loop === */
-                for (volatile uint32_t d = 0; d < 800000; d++);
-
-                if (exit_code != 0) break;
-            }
-
 }
+
 /** @} */
 
 
